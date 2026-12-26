@@ -76,20 +76,21 @@ class FeatherGraph(Estimator):
         self.pooling = pooling
         self.pool_fn = partial(pool_fn, axis=0)
 
-    def _create_d_inverse(self) -> sparse.coo_matrix:
+    def _create_d_inverse(self, A) -> sparse.coo_matrix:
         """
-        Creating a sparse inverse degree matrix.
+        Creating a sparse inverse matrix from the adjacency row sums.
 
         Arg types:
-            * **graph** *(NetworkX graph)* - The graph to be embedded.
+            * **A** *(SciPy array)* - The graph adjacency matrix.
 
         Return types:
             * **D_inverse** *(Scipy array)* - Diagonal inverse degree matrix.
         """
         index = np.arange(self.n_nodes)
-        values = np.array(
-            [1.0 / self.degree_fn(node) for node in range(self.n_nodes)]
-        )  # <- ?
+        row_sums = np.asarray(A.sum(axis=1)).ravel()
+        values = np.divide(
+            1.0, row_sums, out=np.zeros(self.n_nodes), where=row_sums != 0
+        )
 
         shape = (self.n_nodes, self.n_nodes)
         D_inverse = sparse.coo_matrix((values, (index, index)), shape=shape)
@@ -108,7 +109,7 @@ class FeatherGraph(Estimator):
             * **A_hat** *(SciPy array)* - The scattering matrix of the graph.
         """
         A = nx.adjacency_matrix(graph, nodelist=range(self.n_nodes))
-        D_inverse = self._create_d_inverse()
+        D_inverse = self._create_d_inverse(A)
 
         A_hat = D_inverse.dot(A)
         return A_hat
